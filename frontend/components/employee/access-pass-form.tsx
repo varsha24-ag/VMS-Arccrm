@@ -3,16 +3,8 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { apiFetch } from "@/lib/api";
+import { VISIT_PURPOSES } from "@/lib/purposes";
 import CustomSelect from "@/components/ui/custom-select";
-
-const passPurposeOptions = [
-  "Meeting",
-  "Interview",
-  "Delivery",
-  "Maintenance",
-  "Vendor Visit",
-  "Site Visit",
-];
 
 export interface AccessPassPayload {
   visitor_name: string;
@@ -149,7 +141,7 @@ export function AccessPassForm({
           className="h-11 w-full m-0"
           options={[
             { value: "", label: "Select purpose" },
-            ...passPurposeOptions.map(opt => ({ value: opt, label: opt }))
+            ...VISIT_PURPOSES.map((opt) => ({ value: opt, label: opt }))
           ]}
           value={passPayload.purpose}
           onChange={(value) => setPassPayload((prev) => ({ ...prev, purpose: value }))}

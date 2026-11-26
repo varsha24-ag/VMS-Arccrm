@@ -1050,41 +1050,29 @@ def self_register_visitor(
         raise HTTPException(status_code=400, detail="Visitor photo is mandatory for self-registration. Please provide a photo.")
 
     normalized_purpose = (purpose or "Interview").strip()
-    is_interview = normalized_purpose.lower() == "interview"
-    is_others = normalized_purpose.lower() in ("others", "other", "custom")
+    purpose_lower = normalized_purpose.lower()
+    is_interview = purpose_lower == "interview"
+    is_others = purpose_lower in ("others", "other", "custom")
 
     if is_others:
         final_purpose = (custom_purpose or "").strip() or "Others"
     else:
         final_purpose = normalized_purpose
 
-    # 1. Host resolution
-    host = None
-    if is_interview:
-        # Dynamically fetch the interview host configured by Admin from system_settings
-        from app.models.system_setting import SystemSetting
-        setting = db.query(SystemSetting).filter(SystemSetting.key == "interview_default_host_id").first()
-        if setting and setting.value and setting.value.isdigit():
-            host = db.query(Employee).filter(Employee.id == int(setting.value)).first()
+    # 1. Host resolution (Interview -> interview_default_host_id; Joining/FNF -> joining_fnf_default_host_id)
+    from app.core.host_settings import (
+        INTERVIEW_HOST_SETTING_KEY,
+        JOINING_FNF_HOST_SETTING_KEY,
+        get_configured_default_host,
+    )
 
-        # Fallback to Manish Joshi
-        if not host:
-            host_email = "mmjoshi@arcgate.com"
-            host = db.query(Employee).filter(Employee.email.ilike(host_email)).first()
-            if not host:
-                host = Employee(
-                    name="Manish Joshi",
-                    email=host_email,
-                    phone="9900000000",
-                    role="employee",
-                    department="HR",
-                )
-                db.add(host)
-                db.flush()
-    else:
-        # Option A: Non-interview visitors leave host as None on self-registration;
-        # Reception / Guard desk will assign host upon arrival.
-        host = None
+    purpose_host_setting_map = {
+        "interview": INTERVIEW_HOST_SETTING_KEY,
+        "joining": JOINING_FNF_HOST_SETTING_KEY,
+        "fnf": JOINING_FNF_HOST_SETTING_KEY,
+    }
+    host_setting_key = purpose_host_setting_map.get(purpose_lower)
+    host = get_configured_default_host(db, host_setting_key) if host_setting_key else None
 
     visitor_type = "interview" if is_interview else "guest"
 

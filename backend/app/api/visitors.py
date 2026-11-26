@@ -120,21 +120,27 @@ def upload_photo(
 
 @router.get("/visitor/self-register/config")
 def get_self_register_config(db: Session = Depends(get_db)):
-    from app.models.system_setting import SystemSetting
-    setting = db.query(SystemSetting).filter(SystemSetting.key == "interview_default_host_id").first()
-    host = None
-    if setting and setting.value and setting.value.isdigit():
-        host = db.query(Employee).filter(Employee.id == int(setting.value)).first()
-    if not host:
-        host = db.query(Employee).filter(Employee.email.ilike("mmjoshi@arcgate.com")).first()
+    from app.core.config import VISIT_PURPOSES
+    from app.core.host_settings import (
+        DEFAULT_HOST_SPECS,
+        INTERVIEW_HOST_SETTING_KEY,
+        JOINING_FNF_HOST_SETTING_KEY,
+        get_configured_default_host,
+    )
+
+    def _serialize_host(setting_key: str) -> dict:
+        host = get_configured_default_host(db, setting_key, create_fallback=False)
+        spec = DEFAULT_HOST_SPECS[setting_key]
+        return {
+            "id": host.id if host else None,
+            "name": host.name if host else spec["name"],
+            "department": host.department if host else spec["department"],
+        }
 
     return {
-        "interview_host": {
-            "id": host.id if host else None,
-            "name": host.name if host else "Manish Joshi",
-            "department": host.department if host else "HR",
-        },
-        "purposes": ["Interview", "Meeting", "Delivery", "Maintenance", "Vendor", "Others"],
+        "interview_host": _serialize_host(INTERVIEW_HOST_SETTING_KEY),
+        "joining_fnf_host": _serialize_host(JOINING_FNF_HOST_SETTING_KEY),
+        "purposes": list(VISIT_PURPOSES),
     }
 
 

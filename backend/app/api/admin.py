@@ -120,23 +120,7 @@ class InterviewHostOut(BaseModel):
     role: Optional[str] = None
 
 
-@router.get("/settings/interview-host", response_model=InterviewHostOut)
-def get_interview_host(
-    db: Session = Depends(get_db),
-    current_user: Annotated[Employee, Depends(require_roles("admin", "superadmin"))] = None,
-):
-    from app.models.system_setting import SystemSetting
-    setting = db.query(SystemSetting).filter(SystemSetting.key == "interview_default_host_id").first()
-    host = None
-    if setting and setting.value and setting.value.isdigit():
-        host = db.query(Employee).filter(Employee.id == int(setting.value)).first()
-
-    if not host:
-        host = db.query(Employee).filter(Employee.email.ilike("mmjoshi@arcgate.com")).first()
-
-    if not host:
-        raise HTTPException(status_code=404, detail="Default interview host not found")
-
+def _serialize_host_setting(host: Employee) -> InterviewHostOut:
     return InterviewHostOut(
         id=host.id,
         name=host.name,
@@ -147,6 +131,36 @@ def get_interview_host(
     )
 
 
+def _get_host_setting_response(db: Session, setting_key: str, not_found_detail: str) -> InterviewHostOut:
+    from app.core.host_settings import get_configured_default_host
+
+    host = get_configured_default_host(db, setting_key, create_fallback=False)
+    if not host:
+        raise HTTPException(status_code=404, detail=not_found_detail)
+    return _serialize_host_setting(host)
+
+
+def _update_host_setting_response(
+    db: Session,
+    setting_key: str,
+    employee_id: int,
+) -> InterviewHostOut:
+    from app.core.host_settings import set_configured_default_host
+
+    emp = set_configured_default_host(db, setting_key, employee_id)
+    return _serialize_host_setting(emp)
+
+
+@router.get("/settings/interview-host", response_model=InterviewHostOut)
+def get_interview_host(
+    db: Session = Depends(get_db),
+    current_user: Annotated[Employee, Depends(require_roles("admin", "superadmin"))] = None,
+):
+    from app.core.host_settings import INTERVIEW_HOST_SETTING_KEY
+
+    return _get_host_setting_response(db, INTERVIEW_HOST_SETTING_KEY, "Default interview host not found")
+
+
 @router.put("/settings/interview-host", response_model=InterviewHostOut)
 @router.post("/settings/interview-host", response_model=InterviewHostOut)
 def update_interview_host(
@@ -154,30 +168,28 @@ def update_interview_host(
     db: Session = Depends(get_db),
     current_user: Annotated[Employee, Depends(require_roles("admin", "superadmin"))] = None,
 ):
-    from app.models.system_setting import SystemSetting
-    emp = db.query(Employee).filter(Employee.id == payload.employee_id).first()
-    if not emp:
-        raise HTTPException(status_code=404, detail="Employee not found")
+    from app.core.host_settings import INTERVIEW_HOST_SETTING_KEY
 
-    setting = db.query(SystemSetting).filter(SystemSetting.key == "interview_default_host_id").first()
-    if setting:
-        setting.value = str(emp.id)
-    else:
-        setting = SystemSetting(
-            key="interview_default_host_id",
-            value=str(emp.id),
-            description="Employee ID of the host automatically assigned for interview visitors",
-        )
-        db.add(setting)
+    return _update_host_setting_response(db, INTERVIEW_HOST_SETTING_KEY, payload.employee_id)
 
-    db.commit()
-    db.refresh(setting)
 
-    return InterviewHostOut(
-        id=emp.id,
-        name=emp.name,
-        email=emp.email,
-        department=emp.department,
-        phone=emp.phone,
-        role=emp.role,
-    )
+@router.get("/settings/joining-fnf-host", response_model=InterviewHostOut)
+def get_joining_fnf_host(
+    db: Session = Depends(get_db),
+    current_user: Annotated[Employee, Depends(require_roles("admin", "superadmin"))] = None,
+):
+    from app.core.host_settings import JOINING_FNF_HOST_SETTING_KEY
+
+    return _get_host_setting_response(db, JOINING_FNF_HOST_SETTING_KEY, "Default Joining/FNF host not found")
+
+
+@router.put("/settings/joining-fnf-host", response_model=InterviewHostOut)
+@router.post("/settings/joining-fnf-host", response_model=InterviewHostOut)
+def update_joining_fnf_host(
+    payload: InterviewHostUpdate,
+    db: Session = Depends(get_db),
+    current_user: Annotated[Employee, Depends(require_roles("admin", "superadmin"))] = None,
+):
+    from app.core.host_settings import JOINING_FNF_HOST_SETTING_KEY
+
+    return _update_host_setting_response(db, JOINING_FNF_HOST_SETTING_KEY, payload.employee_id)

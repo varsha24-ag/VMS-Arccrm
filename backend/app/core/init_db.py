@@ -233,32 +233,9 @@ def repair_employee_schema() -> None:
 
 
 def init_system_settings(db: Session) -> None:
-    # 1. Resolve or seed Manish Joshi as default interview host
-    host_email = "mmjoshi@arcgate.com"
-    host = db.query(Employee).filter(Employee.email.ilike(host_email)).first()
-    if not host:
-        host = Employee(
-            name="Manish Joshi",
-            email=host_email,
-            phone="9900000000",
-            password_hash=get_password_hash("Arcgate@123"),
-            role="employee",
-            department="HR",
-        )
-        db.add(host)
-        db.flush()
+    from app.core.host_settings import ensure_default_host_settings
 
-    # 2. Check for interview_default_host_id
-    setting = db.query(SystemSetting).filter(SystemSetting.key == "interview_default_host_id").first()
-    if not setting:
-        db.add(
-            SystemSetting(
-                key="interview_default_host_id",
-                value=str(host.id),
-                description="Employee ID of the host automatically assigned for interview visitors",
-            )
-        )
-        db.commit()
+    ensure_default_host_settings(db)
 
 
 def bootstrap_database() -> int:

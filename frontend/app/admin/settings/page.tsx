@@ -19,6 +19,199 @@ interface Employee {
     employee_code?: string;
 }
 
+interface DefaultHostCardProps {
+    title: string;
+    description: string;
+    endpoint: string;
+    buttonLabel: string;
+    toastTitle: string;
+    toastSuffix: string;
+    fallbackName: string;
+    fallbackEmail: string;
+    fallbackDepartment: string;
+    allHosts: Employee[];
+    currentHost: Employee | null;
+    onHostUpdated: (host: Employee) => void;
+}
+
+function DefaultHostCard({
+    title,
+    description,
+    endpoint,
+    buttonLabel,
+    toastTitle,
+    toastSuffix,
+    fallbackName,
+    fallbackEmail,
+    fallbackDepartment,
+    allHosts,
+    currentHost,
+    onHostUpdated,
+}: DefaultHostCardProps) {
+    const { pushToast } = useToast();
+    const [selectedHostId, setSelectedHostId] = useState<number | string | null>(
+        currentHost?.id ?? null
+    );
+    const [hostSearchTerm, setHostSearchTerm] = useState("");
+    const [isUpdating, setIsUpdating] = useState(false);
+
+    useEffect(() => {
+        if (currentHost?.id !== undefined && currentHost?.id !== null) {
+            setSelectedHostId(currentHost.id);
+        }
+    }, [currentHost?.id]);
+
+    const filteredHosts = allHosts
+        .filter(
+            (emp) =>
+                emp.name.toLowerCase().includes(hostSearchTerm.toLowerCase()) ||
+                (emp.department &&
+                    emp.department.toLowerCase().includes(hostSearchTerm.toLowerCase()))
+        )
+        .slice(0, 30);
+
+    const handleSave = async () => {
+        if (!selectedHostId) return;
+        setIsUpdating(true);
+        try {
+            const updated = await apiFetch<Employee>(endpoint, {
+                method: "PUT",
+                body: JSON.stringify({ employee_id: Number(selectedHostId) }),
+            });
+            onHostUpdated(updated);
+            pushToast({
+                variant: "success",
+                title: toastTitle,
+                description: `${updated.name} ${toastSuffix}`,
+            });
+        } catch (err: unknown) {
+            pushToast({
+                variant: "error",
+                title: "Update Failed",
+                description:
+                    err instanceof Error ? err.message : "Failed to update default host.",
+            });
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const displayName = currentHost ? currentHost.name : fallbackName;
+
+    return (
+        <div className="bg-[var(--surface-1)] rounded-2xl border border-[var(--border-1)] shadow-[var(--shadow-1)] p-8 space-y-6">
+            <div className="flex items-center justify-between">
+                <div>
+                    <h3 className="text-xl font-bold text-[var(--text-1)]">{title}</h3>
+                    <p className="text-xs text-[var(--text-3)] mt-1">{description}</p>
+                </div>
+                <div className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-[10px] font-bold uppercase tracking-wider">
+                    Auto-Assignment
+                </div>
+            </div>
+
+            <div className="p-4 rounded-xl border border-[var(--border-1)] bg-[var(--surface-2)] flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm">
+                        {displayName.charAt(0)}
+                    </div>
+                    <div>
+                        <p className="text-[10px] text-[var(--text-3)] font-bold uppercase tracking-wider">
+                            Currently Assigned Host
+                        </p>
+                        <p className="text-sm font-bold text-[var(--text-1)]">
+                            {displayName}
+                            <span className="ml-2 text-xs font-normal text-[var(--text-3)]">
+                                ({currentHost?.email || fallbackEmail})
+                            </span>
+                        </p>
+                    </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-[var(--surface-1)] text-[var(--text-2)] border border-[var(--border-1)]">
+                    {currentHost?.department || fallbackDepartment}
+                </span>
+            </div>
+
+            <div className="space-y-3">
+                <label className="text-xs font-bold text-[var(--text-2)] uppercase tracking-wider">
+                    Select New Default Host
+                </label>
+                <Input
+                    placeholder="Search employee by name or department..."
+                    value={hostSearchTerm}
+                    onChange={(e) => setHostSearchTerm(e.target.value)}
+                    className="w-full"
+                />
+
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-[var(--border-1)] bg-[var(--surface-2)]">
+                    {filteredHosts.length > 0 ? (
+                        filteredHosts.map((emp) => (
+                            <div
+                                key={emp.id}
+                                onClick={() => setSelectedHostId(emp.id)}
+                                className={`p-3.5 flex items-center justify-between cursor-pointer transition-all hover:bg-[var(--surface-3)] border-b border-[var(--border-1)] last:border-b-0 ${
+                                    Number(selectedHostId) === Number(emp.id)
+                                        ? "bg-[var(--accent-alpha)] border-l-4 border-l-[var(--accent)]"
+                                        : ""
+                                }`}
+                            >
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-[var(--surface-3)] text-[var(--text-2)] flex items-center justify-center text-xs font-bold">
+                                        {emp.name.charAt(0)}
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-[var(--text-1)]">
+                                            {emp.name}
+                                        </p>
+                                        <p className="text-xs text-[var(--text-3)]">
+                                            {emp.email} &bull; {emp.department || "General"}
+                                        </p>
+                                    </div>
+                                </div>
+                                {Number(selectedHostId) === Number(emp.id) && (
+                                    <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-white">
+                                        <svg
+                                            className="w-3.5 h-3.5"
+                                            fill="none"
+                                            viewBox="0 0 24 24"
+                                            stroke="currentColor"
+                                        >
+                                            <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                strokeWidth={3}
+                                                d="M5 13l4 4L19 7"
+                                            />
+                                        </svg>
+                                    </div>
+                                )}
+                            </div>
+                        ))
+                    ) : (
+                        <p className="p-6 text-center text-xs text-[var(--text-3)] italic">
+                            No matching employees found.
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--border-1)] flex justify-end">
+                <button
+                    className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-emerald-600/20"
+                    onClick={handleSave}
+                    disabled={
+                        !selectedHostId ||
+                        isUpdating ||
+                        Number(selectedHostId) === Number(currentHost?.id)
+                    }
+                >
+                    {isUpdating ? "Saving..." : buttonLabel}
+                </button>
+            </div>
+        </div>
+    );
+}
+
 export default function SettingsPage() {
     const user = useAuthGuard({ allowedRoles: ["admin", "superadmin"] });
     const { pushToast } = useToast();
@@ -34,11 +227,9 @@ export default function SettingsPage() {
     const [selectedRole, setSelectedRole] = useState<"admin" | "guard">("admin");
     const isSuperAdmin = user?.role === "superadmin";
 
-    // Interview Host States
+    // Default Host States
     const [currentInterviewHost, setCurrentInterviewHost] = useState<Employee | null>(null);
-    const [selectedInterviewHostId, setSelectedInterviewHostId] = useState<number | string | null>(null);
-    const [interviewHostSearchTerm, setInterviewHostSearchTerm] = useState("");
-    const [isUpdatingInterviewHost, setIsUpdatingInterviewHost] = useState(false);
+    const [currentJoiningFnfHost, setCurrentJoiningFnfHost] = useState<Employee | null>(null);
 
     // Revert role selection if non-superadmin somehow targets admin
     useEffect(() => {
@@ -78,11 +269,16 @@ export default function SettingsPage() {
             const hostsData = await apiFetch<Employee[]>("/employees/hosts", { timeoutMs: 60000 });
             setAllHosts(hostsData || []);
 
-            // Load current designated interview host
-            const interviewHost = await apiFetch<Employee>("/admin/settings/interview-host");
+            // Load current designated default hosts
+            const [interviewHost, joiningFnfHost] = await Promise.all([
+                apiFetch<Employee>("/admin/settings/interview-host").catch(() => null),
+                apiFetch<Employee>("/admin/settings/joining-fnf-host").catch(() => null),
+            ]);
             if (interviewHost) {
                 setCurrentInterviewHost(interviewHost);
-                setSelectedInterviewHostId(interviewHost.id);
+            }
+            if (joiningFnfHost) {
+                setCurrentJoiningFnfHost(joiningFnfHost);
             }
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : "Failed to load directory";
@@ -104,11 +300,6 @@ export default function SettingsPage() {
         (emp.employee_code && emp.employee_code.toLowerCase().includes(searchTerm.toLowerCase()))
     ).slice(0, 50);
 
-    const filteredInterviewHosts = allHosts.filter(emp =>
-        emp.name.toLowerCase().includes(interviewHostSearchTerm.toLowerCase()) ||
-        (emp.department && emp.department.toLowerCase().includes(interviewHostSearchTerm.toLowerCase()))
-    ).slice(0, 30);
-
     const handleGiveAccess = async () => {
         if (!selectedEmployeeId) return;
         
@@ -128,31 +319,6 @@ export default function SettingsPage() {
         }
     };
 
-    const handleSaveInterviewHost = async () => {
-        if (!selectedInterviewHostId) return;
-        setIsUpdatingInterviewHost(true);
-        try {
-            const updated = await apiFetch<Employee>("/admin/settings/interview-host", {
-                method: "PUT",
-                body: JSON.stringify({ employee_id: Number(selectedInterviewHostId) }),
-            });
-            setCurrentInterviewHost(updated);
-            pushToast({
-                variant: "success",
-                title: "Interview Host Saved",
-                description: `${updated.name} will now be automatically assigned as the host for interview visitors.`
-            });
-        } catch (err: unknown) {
-            pushToast({
-                variant: "error",
-                title: "Update Failed",
-                description: err instanceof Error ? err.message : "Failed to update interview host."
-            });
-        } finally {
-            setIsUpdatingInterviewHost(false);
-        }
-    };
-
     return (
         <DashboardLayout user={user}>
             <DashboardPageHeader
@@ -161,97 +327,35 @@ export default function SettingsPage() {
             />
 
             <div className="max-w-4xl mx-auto space-y-6">
-                {/* Interview Host Configuration Card */}
-                <div className="bg-[var(--surface-1)] rounded-2xl border border-[var(--border-1)] shadow-[var(--shadow-1)] p-8 space-y-6">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h3 className="text-xl font-bold text-[var(--text-1)]">Interview Default Host</h3>
-                            <p className="text-xs text-[var(--text-3)] mt-1">
-                                Designate which employee is automatically assigned when a visitor selects &ldquo;Interview&rdquo; via QR self-registration.
-                            </p>
-                        </div>
-                        <div className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-[10px] font-bold uppercase tracking-wider">
-                            Auto-Assignment
-                        </div>
-                    </div>
+                <DefaultHostCard
+                    title="Interview Default Host"
+                    description='Designate which employee is automatically assigned when a visitor selects "Interview" via QR self-registration.'
+                    endpoint="/admin/settings/interview-host"
+                    buttonLabel="Save Interview Host"
+                    toastTitle="Interview Host Saved"
+                    toastSuffix="will now be automatically assigned as the host for interview visitors."
+                    fallbackName="Manish Joshi"
+                    fallbackEmail="mmjoshi@arcgate.com"
+                    fallbackDepartment="HR"
+                    allHosts={allHosts}
+                    currentHost={currentInterviewHost}
+                    onHostUpdated={setCurrentInterviewHost}
+                />
 
-                    {/* Current Assigned Host Banner */}
-                    <div className="p-4 rounded-xl border border-[var(--border-1)] bg-[var(--surface-2)] flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm">
-                                {currentInterviewHost ? currentInterviewHost.name.charAt(0) : "M"}
-                            </div>
-                            <div>
-                                <p className="text-[10px] text-[var(--text-3)] font-bold uppercase tracking-wider">Currently Assigned Host</p>
-                                <p className="text-sm font-bold text-[var(--text-1)]">
-                                    {currentInterviewHost ? currentInterviewHost.name : "Manish Joshi"}
-                                    <span className="ml-2 text-xs font-normal text-[var(--text-3)]">
-                                        ({currentInterviewHost?.email || "mmjoshi@arcgate.com"})
-                                    </span>
-                                </p>
-                            </div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-[var(--surface-1)] text-[var(--text-2)] border border-[var(--border-1)]">
-                            {currentInterviewHost?.department || "HR"}
-                        </span>
-                    </div>
-
-                    {/* Change Host Selector */}
-                    <div className="space-y-3">
-                        <label className="text-xs font-bold text-[var(--text-2)] uppercase tracking-wider">
-                            Select New Interview Host
-                        </label>
-                        <Input
-                            placeholder="Search employee by name or department..."
-                            value={interviewHostSearchTerm}
-                            onChange={(e) => setInterviewHostSearchTerm(e.target.value)}
-                            className="w-full"
-                        />
-
-                        <div className="max-h-56 overflow-y-auto rounded-xl border border-[var(--border-1)] bg-[var(--surface-2)]">
-                            {filteredInterviewHosts.length > 0 ? (
-                                filteredInterviewHosts.map((emp) => (
-                                    <div
-                                        key={emp.id}
-                                        onClick={() => setSelectedInterviewHostId(emp.id)}
-                                        className={`p-3.5 flex items-center justify-between cursor-pointer transition-all hover:bg-[var(--surface-3)] border-b border-[var(--border-1)] last:border-b-0 ${
-                                            Number(selectedInterviewHostId) === Number(emp.id) ? 'bg-[var(--accent-alpha)] border-l-4 border-l-[var(--accent)]' : ''
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 rounded-full bg-[var(--surface-3)] text-[var(--text-2)] flex items-center justify-center text-xs font-bold">
-                                                {emp.name.charAt(0)}
-                                            </div>
-                                            <div>
-                                                <p className="text-sm font-semibold text-[var(--text-1)]">{emp.name}</p>
-                                                <p className="text-xs text-[var(--text-3)]">{emp.email} &bull; {emp.department || "General"}</p>
-                                            </div>
-                                        </div>
-                                        {Number(selectedInterviewHostId) === Number(emp.id) && (
-                                            <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-white">
-                                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                                </svg>
-                                            </div>
-                                        )}
-                                    </div>
-                                ))
-                            ) : (
-                                <p className="p-6 text-center text-xs text-[var(--text-3)] italic">No matching employees found.</p>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="pt-4 border-t border-[var(--border-1)] flex justify-end">
-                        <button
-                            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-emerald-600/20"
-                            onClick={handleSaveInterviewHost}
-                            disabled={!selectedInterviewHostId || isUpdatingInterviewHost || Number(selectedInterviewHostId) === Number(currentInterviewHost?.id)}
-                        >
-                            {isUpdatingInterviewHost ? "Saving..." : "Save Interview Host"}
-                        </button>
-                    </div>
-                </div>
+                <DefaultHostCard
+                    title="Joining & FNF Default Host"
+                    description='Designate which employee is automatically assigned when a visitor selects "Joining" or "FNF" via QR self-registration.'
+                    endpoint="/admin/settings/joining-fnf-host"
+                    buttonLabel="Save Joining & FNF Host"
+                    toastTitle="Joining & FNF Host Saved"
+                    toastSuffix="will now be automatically assigned as the host for Joining and FNF visitors."
+                    fallbackName="Daksh Bhatnagar"
+                    fallbackEmail="daksh@arcgate.com"
+                    fallbackDepartment="ADMINISTRATOR"
+                    allHosts={allHosts}
+                    currentHost={currentJoiningFnfHost}
+                    onHostUpdated={setCurrentJoiningFnfHost}
+                />
 
                 <div className="bg-[var(--surface-1)] rounded-2xl border border-[var(--border-1)] shadow-[var(--shadow-1)] p-8 space-y-8">
                     <div className="space-y-6">

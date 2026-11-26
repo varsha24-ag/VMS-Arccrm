@@ -4,6 +4,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from urllib.parse import quote_plus
 
 
+VISIT_PURPOSES: tuple[str, ...] = (
+    "Interview",
+    "Meeting",
+    "Joining",
+    "FNF",
+    "Maintenance",
+    "Vendor",
+    "Delivery",
+    "Others",
+)
+
+
 class Settings(BaseSettings):
     DATABASE_URL: Optional[str] = None
     DB_HOST: str = "localhost"

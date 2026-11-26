@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { getApiBaseUrl } from "@/lib/api";
+import { VISIT_PURPOSES } from "@/lib/purposes";
 
 export default function SelfRegisterPage() {
   const [name, setName] = useState("");
@@ -11,7 +12,9 @@ export default function SelfRegisterPage() {
   const [company, setCompany] = useState("");
   const [purpose, setPurpose] = useState("Interview");
   const [customPurpose, setCustomPurpose] = useState("");
+  const [purposeOptions, setPurposeOptions] = useState<string[]>([...VISIT_PURPOSES]);
   const [interviewHostName, setInterviewHostName] = useState("Manish Joshi");
+  const [joiningFnfHostName, setJoiningFnfHostName] = useState("Daksh Bhatnagar");
   
   // Photo states
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
@@ -45,6 +48,12 @@ export default function SelfRegisterPage() {
           const data = await res.json();
           if (data?.interview_host?.name) {
             setInterviewHostName(data.interview_host.name);
+          }
+          if (data?.joining_fnf_host?.name) {
+            setJoiningFnfHostName(data.joining_fnf_host.name);
+          }
+          if (Array.isArray(data?.purposes) && data.purposes.length > 0) {
+            setPurposeOptions(data.purposes);
           }
         }
       } catch {
@@ -190,12 +199,18 @@ export default function SelfRegisterPage() {
 
       const result = await res.json();
       const finalPurpose = purpose === "Others" ? customPurpose.trim() : purpose;
+      const defaultHost =
+        purpose === "Interview"
+          ? interviewHostName
+          : purpose === "Joining" || purpose === "FNF"
+          ? joiningFnfHostName
+          : null;
       setSubmittedData({
         id: result.id,
         visitor_name: name.trim(),
         checkin_time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         purpose: finalPurpose,
-        host_name: result.host_name || (purpose === "Interview" ? interviewHostName : null),
+        host_name: result.host_name || defaultHost,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An unexpected error occurred.";
@@ -295,6 +310,9 @@ export default function SelfRegisterPage() {
                   <li>Please proceed to the reception waiting area.</li>
                   {submittedData.purpose.toLowerCase() === "interview" ? (
                     <li>Our team will call your name for the interview shortly.</li>
+                  ) : submittedData.purpose.toLowerCase() === "joining" ||
+                    submittedData.purpose.toLowerCase() === "fnf" ? (
+                    <li>Your host has been notified and will assist you shortly.</li>
                   ) : (
                     <li>Our reception desk will verify and assign your host shortly.</li>
                   )}
@@ -482,12 +500,11 @@ export default function SelfRegisterPage() {
                     }}
                     className="w-full px-4 py-3 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition appearance-none cursor-pointer"
                   >
-                    <option value="Interview" className="bg-slate-900 text-white">Interview</option>
-                    <option value="Meeting" className="bg-slate-900 text-white">Meeting</option>
-                    <option value="Delivery" className="bg-slate-900 text-white">Delivery</option>
-                    <option value="Maintenance" className="bg-slate-900 text-white">Maintenance</option>
-                    <option value="Vendor" className="bg-slate-900 text-white">Vendor</option>
-                    <option value="Others" className="bg-slate-900 text-white">Others (Specify)</option>
+                    {purposeOptions.map((opt) => (
+                      <option key={opt} value={opt} className="bg-slate-900 text-white">
+                        {opt === "Others" ? "Others (Specify)" : opt}
+                      </option>
+                    ))}
                   </select>
                   <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -496,14 +513,17 @@ export default function SelfRegisterPage() {
                   </div>
                 </div>
 
-                {/* If Interview: Show Host */}
-                {purpose === "Interview" && (
+                {/* If Interview, Joining, or FNF: Show Assigned Host */}
+                {(purpose === "Interview" || purpose === "Joining" || purpose === "FNF") && (
                   <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-blue-300 text-xs flex items-center gap-2 mt-2">
                     <svg className="w-4 h-4 shrink-0 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
                     <span>
-                      Host: <strong className="text-white font-semibold">{interviewHostName}</strong>
+                      Host:{" "}
+                      <strong className="text-white font-semibold">
+                        {purpose === "Interview" ? interviewHostName : joiningFnfHostName}
+                      </strong>
                     </span>
                   </div>
                 )}

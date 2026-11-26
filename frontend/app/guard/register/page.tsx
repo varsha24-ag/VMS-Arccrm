@@ -12,6 +12,7 @@ import PhotoCapture from "@/components/entry-desk/photo-capture";
 import CustomSelect from "@/components/ui/custom-select";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
+import { VISIT_PURPOSES } from "@/lib/purposes";
 import { useAuthGuard } from "@/lib/use-auth-guard";
 
 interface VisitorCreatePayload {
@@ -306,11 +307,11 @@ function ReceptionRegisterContent() {
                   <label className="mb-2 text-sm text-[var(--text-2)]">Purpose</label>
                   <CustomSelect
                     className="h-11 w-full m-0"
-                    options={["Meeting", "Interview", "Delivery", "Maintenance", "Vendor", "Custom"].map(opt => ({ value: opt, label: opt }))}
+                    options={VISIT_PURPOSES.map((opt) => ({ value: opt, label: opt }))}
                     value={purposeOption}
                     onChange={(value) => {
                       setPurposeOption(value);
-                      if (value !== "Custom") {
+                      if (value !== "Others") {
                         setCustomPurpose("");
                         setRegister((prev) => ({ ...prev, purpose: value }));
                       } else {
@@ -320,7 +321,7 @@ function ReceptionRegisterContent() {
                   />
                   {formErrors.purpose ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{formErrors.purpose}</p> : null}
                 </div>
-                {purposeOption === "Custom" ? (
+                {purposeOption === "Others" ? (
                   <div className="flex flex-col md:col-span-2">
                     <label className="mb-2 text-sm text-[var(--text-2)]">Custom Purpose</label>
                     <input
